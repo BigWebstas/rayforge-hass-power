@@ -1,0 +1,15 @@
+name: hass_power
+display_name: "Home Assistant Power Switch"
+description: >-
+  Turns the Home Assistant outlet your laser cutter is plugged into on and
+  off from Rayforge, and shows its current state.
+api_version: 24
+author:
+  name: "BW"
+depends:
+  - rayforge>=1.13.0
+provides:
+  frontend: "hass_power.frontend"
+license:
+  name: "MIT"
+maturity: experimental
