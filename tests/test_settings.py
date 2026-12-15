@@ -1,27 +1,16 @@
-import importlib
 import stat
-import sys
-import types
 
 import pytest
 
 
 @pytest.fixture
-def mod(monkeypatch, tmp_path):
-    """hass_power.settings, with a stub in place of rayforge.config."""
-    config = types.ModuleType("rayforge.config")
-    config.get_addon_data_dir = lambda name: tmp_path
-    monkeypatch.setitem(
-        sys.modules, "rayforge", types.ModuleType("rayforge")
-    )
-    monkeypatch.setitem(sys.modules, "rayforge.config", config)
-    monkeypatch.delitem(sys.modules, "hass_power.settings", raising=False)
-    yield importlib.import_module("hass_power.settings")
-    sys.modules.pop("hass_power.settings", None)
+def mod(addon_modules):
+    return addon_modules("settings")
 
 
 def valid(mod, **changes):
     values = {"base_url": "http://ha.local:8123", "token": "secret"}
+    values["entity_id"] = "switch.laser"
     return mod.HassSettings(**(values | changes))
 
 
@@ -30,7 +19,8 @@ def test_missing_file_gives_defaults(mod):
 
 
 @pytest.mark.parametrize(
-    "content", [b"token: [secret", b"- a\n- b\n", b"just text", b"\xff\xfe\x00"]
+    "content",
+    [b"token: [secret", b"- a\n- b\n", b"just text", b"\xff\xfe\x00"],
 )
 def test_corrupt_file_gives_defaults(mod, caplog, content):
     mod.settings_path().write_bytes(content)

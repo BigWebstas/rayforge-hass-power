@@ -21,7 +21,7 @@ class HassSettings:
     base_url: str = ""
     # Kept out of repr() so that logging the settings cannot leak it.
     token: str = field(default="", repr=False)
-    entity_id: str = "switch.asgard_outlets_switch"
+    entity_id: str = ""
     display_name: str = "Laser Cutter"
     poll_interval: int = 5
     verify_tls: bool = True
