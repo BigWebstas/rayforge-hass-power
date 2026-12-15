@@ -4,8 +4,10 @@ description: >-
   Turns the Home Assistant outlet your laser cutter is plugged into on and
   off from Rayforge, and shows its current state.
 api_version: 24
+url: https://github.com/BigWebstas/rayforge-hass-power
 author:
   name: "BW"
+  email: "2896329+BigWebstas@users.noreply.github.com"
 depends:
   - rayforge>=1.13.0
 provides:
