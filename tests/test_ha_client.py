@@ -108,6 +108,21 @@ def test_service_rejects_entity_without_domain(server, client):
     assert server.requests == []
 
 
+def test_wait_for_state(client, monkeypatch):
+    states = iter(["on", "on", "off", "never read"])
+    monkeypatch.setattr(client, "get_state", lambda entity: next(states))
+    assert client.wait_for_state(LASER, "off", delay=0) == "off"
+
+
+def test_wait_for_state_gives_up(client, monkeypatch):
+    reads = []
+    monkeypatch.setattr(
+        client, "get_state", lambda entity: reads.append(entity) or "on"
+    )
+    assert client.wait_for_state(LASER, "off", attempts=3, delay=0) == "on"
+    assert len(reads) == 3
+
+
 def test_list_entities_filters_and_sorts(server, client):
     server.respond(
         [

@@ -8,6 +8,7 @@ used and tested on its own. Call it from a worker thread.
 import http.client
 import json
 import ssl
+import time
 import urllib.error
 import urllib.request
 from gettext import gettext as _
@@ -76,6 +77,26 @@ class HAClient:
 
     def turn_off(self, entity_id: str) -> None:
         self._call_service("turn_off", entity_id)
+
+    def wait_for_state(
+        self,
+        entity_id: str,
+        wanted: str,
+        attempts: int = 6,
+        delay: float = 0.5,
+    ) -> str:
+        """
+        Re-read the state until it is the wanted one, and return the last
+        state read. Some devices report a change only a moment after the
+        service call has returned.
+        """
+        state = self.get_state(entity_id)
+        for _attempt in range(attempts - 1):
+            if state == wanted:
+                break
+            time.sleep(delay)
+            state = self.get_state(entity_id)
+        return state
 
     def list_entities(self) -> list[tuple[str, str]]:
         """Return (entity_id, friendly_name) of switchable entities."""
