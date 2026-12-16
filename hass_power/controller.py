@@ -62,6 +62,20 @@ class PowerController:
     def settings(self) -> HassSettings:
         return get_settings()
 
+    @property
+    def status_text(self) -> str:
+        """The state, or what is wrong, in words for the user."""
+        if self.error:
+            return self.error
+        if self.state == PowerState.NOT_CONFIGURED:
+            return self.settings.problem() or _("Not configured")
+        return {
+            PowerState.ON: _("On"),
+            PowerState.OFF: _("Off"),
+            PowerState.BUSY: _("Switching\u2026"),
+            PowerState.UNAVAILABLE: _("Unavailable"),
+        }.get(self.state, _("Unknown"))
+
     def start(self) -> None:
         """Begin polling, or restart it with the current interval."""
         self.stop()

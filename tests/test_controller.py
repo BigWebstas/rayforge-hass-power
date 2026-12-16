@@ -282,6 +282,19 @@ def test_ui_settings_keep_state_and_notify(env):
     assert c.settings.display_name == "Laser 2"
 
 
+def test_status_text(env):
+    c = env.controller
+    c.start()
+    env.run()
+    assert c.status_text == "Off"
+    env.fail = HAAuthError("bad token")
+    c.refresh()
+    env.run()
+    assert c.status_text == "bad token"
+    c.update_settings(token="")
+    assert "token" in c.status_text
+
+
 def test_failed_save_changes_nothing(env, monkeypatch):
     def fail(settings):
         raise OSError("disk full")
