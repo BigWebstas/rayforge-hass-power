@@ -228,21 +228,59 @@ def test_empty_display_name_falls_back(page, controller):
 
 
 @pytest.mark.parametrize(
-    "fail, text",
+    "fail, text, saved",
     [
-        (None, "Connected: hello from http://typed"),
-        (HAAuthError("rejected <token>"), "rejected <token>"),
-        (HAConnectionError("unreachable"), "unreachable"),
+        (None, "Connected: hello from http://typed", ("http://typed", "new")),
+        (HAAuthError("bad <token>"), "bad <token>", ("http://ha", "t")),
+        (HAConnectionError("unreachable"), "unreachable", ("http://ha", "t")),
     ],
 )
-def test_connection_test(page, controller, monkeypatch, fail, text):
+def test_connection_test_saves_only_what_works(
+    page, controller, monkeypatch, fail, text, saved
+):
+    controller.settings.token = "t"
     monkeypatch.setattr(FakeClient, "fail", fail)
     page.url_row.set_text("http://typed")
+    page.token_row.set_text(" new ")
     page.test_button.emit("clicked")
     assert not page.test_button.get_sensitive()
     wait_for(page.test_button.get_sensitive)
     assert page.test_row.get_subtitle() == text
-    assert controller.settings.base_url == "http://ha"
+    settings = controller.settings
+    assert (settings.base_url, settings.token) == saved
+
+
+def test_edit_during_the_connection_test_is_kept(page, controller):
+    page.url_row.set_text("http://typed")
+    page.test_button.emit("clicked")
+    page.url_row.set_text("http://edited")
+    wait_for(page.test_button.get_sensitive)
+    assert controller.settings.base_url == "http://typed"
+    assert page.url_row.get_text() == "http://edited"
+
+
+def test_successful_test_clears_the_apply_button(page):
+    def apply_button(widget):
+        if widget.has_css_class("apply-button"):
+            return widget
+        child = widget.get_first_child()
+        while child:
+            if found := apply_button(child):
+                return found
+            child = child.get_next_sibling()
+
+    window = Adw.Window(content=page)
+    window.present()
+    try:
+        button = apply_button(page.token_row)
+        page.token_row.grab_focus()
+        page.token_row.get_delegate().insert_text("x", 0)
+        wait_for(button.get_child_visible)
+        page.test_button.emit("clicked")
+        wait_for(page.test_button.get_sensitive)
+        wait_for(lambda: not button.get_child_visible())
+    finally:
+        window.destroy()
 
 
 def test_choosing_entity_from_list(page, controller):

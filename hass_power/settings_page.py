@@ -250,11 +250,9 @@ class HassPowerSettingsPage(Adw.PreferencesPage):
 
     def _on_test_clicked(self, _button):
         # Test what is on screen, even if it has not been applied yet.
-        client_args = (
-            self.url_row.get_text(),
-            self.token_row.get_text(),
-            self.tls_row.get_active(),
-        )
+        url = self.url_row.get_text().strip()
+        token = self.token_row.get_text().strip()
+        client_args = (url, token, self.tls_row.get_active())
         self.test_button.set_sensitive(False)
         self.test_row.set_subtitle(_("Connecting…"))
 
@@ -263,8 +261,23 @@ class HassPowerSettingsPage(Adw.PreferencesPage):
             self.test_row.set_subtitle(
                 error or _("Connected: {message}").format(message=message)
             )
+            if error is None:
+                self._save_tested(url, token)
 
         run_in_thread(lambda: HAClient(*client_args).check(), on_done)
+
+    def _save_tested(self, url, token):
+        """Save what was just proven to work, like the apply buttons."""
+        for row, text in ((self.url_row, url), (self.token_row, token)):
+            # Leave it alone if it was edited again during the test.
+            if row.get_text().strip() == text:
+                row.set_text(text)
+                # The only way to hide a pending apply button.
+                row.set_show_apply_button(False)
+                row.set_show_apply_button(True)
+        settings = self._controller.settings
+        if (url, token) != (settings.base_url, settings.token):
+            self._update(base_url=url, token=token)
 
     # === Entity list ===
 
