@@ -17,8 +17,26 @@ class FakeSignal:
         self._receivers.remove(receiver)
 
     def send(self, sender):
-        for receiver in self._receivers:
+        for receiver in list(self._receivers):
             receiver(sender)
+
+
+class FakeActionRegistry:
+    def __init__(self):
+        self.changed = FakeSignal()
+        self.window = None
+        self.actions = {}
+
+    def get(self, name):
+        return self.actions.get(name)
+
+    def register(self, action_name, **info):
+        self.actions[action_name] = types.SimpleNamespace(**info)
+        self.changed.send(self)
+
+    def unregister(self, action_name):
+        del self.actions[action_name]
+        self.changed.send(self)
 
 
 MODULES = (
@@ -27,6 +45,8 @@ MODULES = (
     "safety",
     "header_button",
     "settings_page",
+    "automation",
+    "frontend",
 )
 
 
@@ -52,6 +72,25 @@ def gtk_modules(monkeypatch, tmp_path):
         _module(
             "rayforge.machine.driver.driver",
             DeviceStatus=enum.Enum("DeviceStatus", "IDLE RUN"),
+        ),
+        _module(
+            "rayforge.machine.job_status",
+            JobKind=enum.Enum("JobKind", "SEND FRAME"),
+            JobOutcome=enum.Enum("JobOutcome", "COMPLETED CANCELLED FAILED"),
+        ),
+        _module(
+            "rayforge.machine.transport",
+            TransportStatus=enum.Enum(
+                "TransportStatus", "CONNECTED CONNECTING SLEEPING DISCONNECTED"
+            ),
+        ),
+        _module("rayforge.core"),
+        _module("rayforge.core.hooks", hookimpl=lambda func: func),
+        _module("rayforge.ui_gtk"),
+        _module(
+            "rayforge.ui_gtk.action_registry",
+            MenuPlacement=types.SimpleNamespace,
+            action_registry=FakeActionRegistry(),
         ),
         _module("rayforge.shared"),
         _module("rayforge.shared.tasker", task_mgr=None),

@@ -288,3 +288,116 @@ def test_failed_save_is_reported(page, controller, monkeypatch):
     monkeypatch.setattr(controller, "update_settings", fail)
     page.confirm_row.set_active(False)
     assert "Could not save" in page.state_row.get_subtitle()
+
+
+# === Frontend wiring ===
+
+
+@pytest.fixture
+def app(controller, gtk_modules, monkeypatch):
+    """The frontend module with a window that is not shown yet."""
+    mod = gtk_modules("frontend")
+    toasts = []
+    window = SimpleNamespace(
+        header_bar=Adw.HeaderBar(),
+        toast_overlay=SimpleNamespace(add_toast=toasts.append),
+        realized=False,
+    )
+    window.get_realized = lambda: window.realized
+    requests = []
+    monkeypatch.setattr(
+        mod, "request_power_on", lambda c: requests.append("on")
+    )
+    monkeypatch.setattr(
+        mod, "request_power_off", lambda w, c, s: requests.append("off")
+    )
+    mod.action_registry.window = window
+    yield SimpleNamespace(
+        mod=mod,
+        registry=mod.action_registry,
+        window=window,
+        requests=requests,
+        toasts=toasts,
+    )
+    mod._close_frontend()
+
+
+def count_buttons(app):
+    found, queue = 0, [app.window.header_bar]
+    while queue:
+        widget = queue.pop()
+        found += type(widget).__name__ == "PowerButton"
+        child = widget.get_first_child()
+        while child:
+            queue.append(child)
+            child = child.get_next_sibling()
+    return found
+
+
+def info(app):
+    return app.registry.get(app.mod.TOGGLE_ACTION)
+
+
+def test_startup_adds_one_button_and_one_menu_item(app, controller):
+    app.mod.register_actions(app.registry)
+    assert controller._timer is None
+    app.mod.main_window_ready(app.window)
+    app.mod.register_actions(app.registry)
+    app.mod._set_up_if_installed_at_runtime()
+    assert count_buttons(app) == 1
+    assert controller._timer is not None
+    assert info(app).label == "Laser Cutter Power"
+    assert [t.get_title() for t in app.toasts] == [
+        "Set up the power switch in Settings → Home Assistant Power"
+    ]
+
+
+def test_install_at_runtime_starts_at_once(app, controller):
+    app.window.realized = True
+    app.mod._set_up_if_installed_at_runtime()
+    assert count_buttons(app) == 1 and controller._timer is not None
+
+
+def test_removing_the_action_cleans_up(app, controller):
+    app.mod.register_actions(app.registry)
+    app.mod.main_window_ready(app.window)
+    app.registry.unregister(app.mod.TOGGLE_ACTION)
+    assert count_buttons(app) == 0
+    assert not controller.changed._receivers
+    assert not app.registry.changed._receivers
+    # Saving from a settings page that is still open.
+    controller.update_settings(poll_interval=9)
+    assert controller._timer is None
+
+
+def test_menu_item_follows_the_state_and_asks_first(app, controller):
+    app.mod.register_actions(app.registry)
+    action = info(app).action
+    set_state(controller, "ON")
+    assert action.get_state().get_boolean() and action.get_enabled()
+    action.activate(None)
+    assert app.requests == ["off"]
+    assert action.get_state().get_boolean()
+    set_state(controller, "BUSY")
+    assert not action.get_enabled() and action.get_state().get_boolean()
+    set_state(controller, "OFF")
+    action.activate(None)
+    assert app.requests == ["off", "on"]
+    set_state(controller, "UNAVAILABLE", "no route")
+    action.activate(None)
+    assert app.requests == ["off", "on"]
+
+
+def test_only_a_failed_switch_shows_a_toast(app, controller):
+    app.mod.register_actions(app.registry)
+    set_state(controller, "UNAVAILABLE", "no route")
+    assert not app.toasts
+    set_state(controller, "BUSY")
+    set_state(controller, "UNAVAILABLE", "no route")
+    assert [t.get_title() for t in app.toasts] == ["Laser Cutter: no route"]
+
+
+def test_renaming_updates_the_menu(app, controller):
+    app.mod.register_actions(app.registry)
+    controller.update_settings(display_name="K40_old")
+    assert info(app).label == "K40__old Power"

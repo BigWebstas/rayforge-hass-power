@@ -51,6 +51,7 @@ class PowerController:
         self.state = PowerState.UNKNOWN
         self.error: str | None = None
         self._timer: int | None = None
+        self._closed = False
         self._in_flight = False
         # Requested while another call was in flight; the latest wins.
         self._pending: bool | None = None
@@ -79,6 +80,8 @@ class PowerController:
     def start(self) -> None:
         """Begin polling, or restart it with the current interval."""
         self.stop()
+        if self._closed:
+            return
         interval = max(MIN_POLL_INTERVAL, self.settings.poll_interval)
         self._timer = GLib.timeout_add_seconds(interval, self._on_timer)
         self.refresh()
@@ -88,6 +91,14 @@ class PowerController:
         if self._timer is not None:
             GLib.source_remove(self._timer)
             self._timer = None
+
+    def close(self) -> None:
+        """
+        Stop for good. An open settings page may outlive the addon, and
+        saving a setting there must not start the polling again.
+        """
+        self._closed = True
+        self.stop()
 
     def refresh(self) -> None:
         """Read the state now, unless a call is already in flight."""

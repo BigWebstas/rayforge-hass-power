@@ -265,3 +265,18 @@ def test_error_does_not_block_later_requests(env):
 def test_power_on(env):
     env.mod.request_power_on(env.controller)
     assert env.log == ["on"]
+
+
+def test_announced_power_off_skips_only_the_connected_prompt(env):
+    env.mod.request_power_off(
+        env.window, env.controller, env.settings, announced=True
+    )
+    assert not env.dialogs and env.log == ["disconnect"]
+
+
+def test_announced_power_off_still_asks_during_a_job(env):
+    env.start_job()
+    env.mod.request_power_off(
+        env.window, env.controller, env.settings, announced=True
+    )
+    assert len(env.dialogs) == 1 and env.log == []
