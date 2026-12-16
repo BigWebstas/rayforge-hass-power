@@ -101,6 +101,28 @@ def test_button_follows_state(
     assert button.requests == []
 
 
+@pytest.mark.parametrize(
+    "state, warns",
+    [
+        ("UNKNOWN", True),
+        ("UNAVAILABLE", True),
+        ("ERROR", True),
+        ("ON", False),
+        ("OFF", False),
+        ("NOT_CONFIGURED", False),
+    ],
+)
+def test_button_warns_when_the_state_is_not_known(
+    controller, button, state, warns
+):
+    set_state(controller, "OFF" if warns else "ERROR")
+    set_state(controller, state)
+    icon = button.get_icon_name()
+    assert (icon == "dialog-warning-symbolic") is warns
+    set_state(controller, "BUSY")
+    assert button.get_icon_name() == icon
+
+
 def test_button_keeps_last_state_while_busy(controller, button):
     set_state(controller, "ON")
     set_state(controller, "BUSY")

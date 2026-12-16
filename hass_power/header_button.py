@@ -8,6 +8,12 @@ from gi.repository import Gtk
 from .controller import PowerController, PowerState
 
 
+POWER_ICON = "system-shutdown-symbolic"
+WARNING_ICON = "dialog-warning-symbolic"
+# The outlet may be on or off; must not look like a plain "off".
+NOT_KNOWN = (PowerState.UNKNOWN, PowerState.UNAVAILABLE, PowerState.ERROR)
+
+
 class PowerButton(Gtk.ToggleButton):
     """
     Shows the state of the outlet. Clicking does not switch it directly
@@ -17,7 +23,7 @@ class PowerButton(Gtk.ToggleButton):
     def __init__(
         self, controller: PowerController, on_request: Callable[[bool], None]
     ):
-        super().__init__(icon_name="system-shutdown-symbolic")
+        super().__init__(icon_name=POWER_ICON)
         self._controller = controller
         self._on_request = on_request
         self._syncing = False
@@ -37,6 +43,9 @@ class PowerButton(Gtk.ToggleButton):
             # While busy, keep showing the last confirmed state.
             if state != PowerState.BUSY:
                 self.set_active(state == PowerState.ON)
+                self.set_icon_name(
+                    WARNING_ICON if state in NOT_KNOWN else POWER_ICON
+                )
             if state == PowerState.ON:
                 self.add_css_class("suggested-action")
             else:
